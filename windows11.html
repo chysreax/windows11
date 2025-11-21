@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Windows 11 Clone</title>
+    <style>
+        /* --- CSS VARIABLES & RESET --- */
+        :root {
+            --bg-overlay: rgba(243, 243, 243, 0.6);
+            --glass: rgba(255, 255, 255, 0.75);
+            --taskbar-glass: rgba(243, 243, 243, 0.85);
+            --border: 1px solid rgba(255, 255, 255, 0.5);
+            --shadow: 0 10px 25px rgba(0,0,0,0.2);
+            --win-blue: #0078d4;
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; overflow: hidden; height: 100vh; width: 100vw; }
+
+        /* --- WALLPAPER --- */
+        #desktop {
+            background: url('https://images.unsplash.com/photo-1633158829585-23ba8f7c8caf?q=80&w=2070') no-repeat center center/cover;
+            height: 100%;
+            width: 100%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            flex-wrap: wrap;
+            align-content: flex-start;
+            padding: 10px;
+            gap: 10px;
+        }
+
+        /* --- DESKTOP ICONS --- */
+        .desktop-icon {
+            width: 74px;
+            height: 90px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: 0.2s;
+            color: white;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+            font-size: 12px;
+            text-align: center;
+            z-index: 1;
+        }
+        .desktop-icon:hover { background: rgba(255,255,255,0.1); }
+        .desktop-icon.active { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); }
+        .desktop-icon img { width: 40px; height: 40px; margin-bottom: 5px; }
+        .desktop-icon span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+        /* --- TASKBAR --- */
+        #taskbar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 48px;
+            background: var(--taskbar-glass);
+            backdrop-filter: blur(20px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 15px;
+            z-index: 1000;
+            border-top: 1px solid rgba(255,255,255,0.3);
+        }
+
+        .taskbar-center {
+            display: flex;
+            gap: 8px;
+            height: 100%;
+            align-items: center;
+        }
+
+        .taskbar-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s;
+            position: relative;
+        }
+        .taskbar-icon:hover { background: rgba(255,255,255,0.5); }
+        .taskbar-icon:active { transform: scale(0.95); }
+        .taskbar-icon img { width: 26px; height: 26px; }
+        
+        /* Indicator for open app */
+        .taskbar-icon.open::after {
+            content: '';
+            position: absolute;
+            bottom: 2px;
+            width: 6px;
+            height: 3px;
+            background: #555;
+            border-radius: 2px;
+        }
+
+        .system-tray {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+            color: #333;
+            padding-right: 10px;
+        }
+
+        /* --- WINDOWS --- */
+        .window {
+            position: absolute;
+            background: #f3f3f3;
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            border: 1px solid #ccc;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-width: 300px;
+            min-height: 200px;
+            animation: popIn 0.2s ease-out;
+            display: none; /* Hidden by default */
+        }
+        
+        @keyframes popIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); }}
+
+        .title-bar {
+            height: 32px;
+            background: #e3e3e3;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-left: 10px;
+            font-size: 12px;
+        }
+        
+        .window-controls { display: flex; height: 100%; }
+        .control-btn {
+            width: 45px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-family: 'Segoe MDL2 Assets', sans-serif;
+        }
+        .control-btn:hover { background: #ccc; }
+        .control-btn.close:hover { background: #e81123; color: white; }
+
+        .window-content { flex: 1; background: white; position: relative; }
+
+        /* --- START MENU --- */
+        #start-menu {
+            position: absolute;
+            bottom: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 600px;
+            height: 600px;
+            background: rgba(243, 243, 243, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(255,255,255,0.5);
+            z-index: 999;
+            display: none;
+            padding: 20px;
+            animation: slideUp 0.3s ease-out;
+        }
+        @keyframes slideUp { from { bottom: 0px; opacity: 0; } to { bottom: 60px; opacity: 1; }}
+
+        /* --- APP SPECIFIC --- */
+        /* WORD */
+        .word-toolbar { background: #f3f2f1; padding: 5px; display: flex; gap: 10px; border-bottom: 1px solid #e1dfdd; }
+        .word-btn { padding: 4px 10px; background: #fff; border: 1px solid #ccc; cursor: pointer; font-size: 12px; }
+        .word-btn:hover { background: #e1dfdd; }
+        .word-area { width: 100%; height: 100%; padding: 20px; border: none; outline: none; font-family: 'Calibri', sans-serif; font-size: 14px; resize: none; }
+
+        /* CHROME */
+        .chrome-bar { background: #f1f3f4; padding: 6px; display: flex; gap: 10px; border-bottom: 1px solid #dadce0; align-items: center; }
+        .url-box { flex: 1; background: #fff; border-radius: 20px; padding: 4px 12px; font-size: 12px; color: #555; border: 1px solid #f1f3f4; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+        .chrome-content { width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; color: #555; flex-direction: column; }
+
+    </style>
+</head>
+<body>
+
+    <div id="desktop">
+        <div class="desktop-icon" onclick="openApp('word')" ondblclick="openApp('word')">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/f/fd/Microsoft_Office_Word_%282019%E2%80%93present%29.svg" alt="Word">
+            <span>Word</span>
+        </div>
+        <div class="desktop-icon" onclick="openApp('chrome')" ondblclick="openApp('chrome')">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/e/e1/Google_Chrome_icon_%28February_2022%29.svg" alt="Chrome">
+            <span>Chrome</span>
+        </div>
+        </div>
+
+    <div id="start-menu">
+        <div style="margin-bottom: 20px; font-weight: bold; color: #333;">Pinned</div>
+        <div style="display: flex; gap: 20px;">
+            <div class="desktop-icon" style="color: #333" onclick="openApp('word'); toggleStart();">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/f/fd/Microsoft_Office_Word_%282019%E2%80%93present%29.svg">
+                <span>Word</span>
+            </div>
+            <div class="desktop-icon" style="color: #333" onclick="openApp('chrome'); toggleStart();">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/e/e1/Google_Chrome_icon_%28February_2022%29.svg">
+                <span>Chrome</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="window-area">
+        
+        <div id="win-word" class="window" style="width: 600px; height: 500px; top: 50px; left: 100px;">
+            <div class="title-bar" onmousedown="startDrag(event, 'win-word')">
+                <span>Document1 - Word</span>
+                <div class="window-controls">
+                    <div class="control-btn" onclick="minimizeWindow('win-word')">_</div>
+                    <div class="control-btn">□</div>
+                    <div class="control-btn close" onclick="closeWindow('win-word')">✕</div>
+                </div>
+            </div>
+            <div class="window-content" style="display:flex; flex-direction:column;">
+                <div class="word-toolbar">
+                    <button class="word-btn" style="background: #0078d4; color: white; border-color: #005a9e;" onclick="saveWordFile()">Save to Desktop</button>
+                    <button class="word-btn">Bold</button>
+                    <button class="word-btn">Italic</button>
+                </div>
+                <textarea id="word-text" class="word-area" placeholder="Start typing..."></textarea>
+            </div>
+        </div>
+
+        <div id="win-chrome" class="window" style="width: 700px; height: 500px; top: 80px; left: 150px;">
+            <div class="title-bar" onmousedown="startDrag(event, 'win-chrome')">
+                <span>New Tab - Google Chrome</span>
+                <div class="window-controls">
+                    <div class="control-btn" onclick="minimizeWindow('win-chrome')">_</div>
+                    <div class="control-btn">□</div>
+                    <div class="control-btn close" onclick="closeWindow('win-chrome')">✕</div>
+                </div>
+            </div>
+            <div class="window-content" style="display:flex; flex-direction:column;">
+                <div class="chrome-bar">
+                    <span style="cursor:pointer">⟵</span>
+                    <span style="cursor:pointer">⟶</span>
+                    <span style="cursor:pointer">↻</span>
+                    <input type="text" class="url-box" value="https://www.google.com" id="chrome-url">
+                    <button class="word-btn" onclick="saveChromeShortcut()">☆ Save Shortcut</button>
+                </div>
+                <div class="chrome-content">
+                    <img src="https://www.google.com/images/branding/googlelogo/1x/googlelogo_color_272x92dp.png" style="width: 200px; margin-bottom: 20px;">
+                    <div style="border: 1px solid #dfe1e5; border-radius: 24px; padding: 10px 20px; width: 400px; display:flex; justify-content:space-between;">
+                        <span style="color:#999">Search Google or type a URL</span>
+                        <span>🎤</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="taskbar">
+        <div style="width: 100px;"></div> <div class="taskbar-center">
+            <div class="taskbar-icon" onclick="toggleStart()" title="Start">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Windows_logo_-_2012.svg/2048px-Windows_logo_-_2012.svg.png" style="filter: hue-rotate(190deg);">
+            </div>
+            <div class="taskbar-icon" id="tb-word" onclick="openApp('word')" title="Word">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/f/fd/Microsoft_Office_Word_%282019%E2%80%93present%29.svg">
+            </div>
+            <div class="taskbar-icon" id="tb-chrome" onclick="openApp('chrome')" title="Chrome">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/e/e1/Google_Chrome_icon_%28February_2022%29.svg">
+            </div>
+        </div>
+
+        <div class="system-tray">
+            <span>ENG</span>
+            <span id="clock">12:00 PM</span>
+        </div>
+    </div>
+
+    <script>
+        // --- CLOCK LOGIC ---
+        function updateClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const dateString = now.toLocaleDateString();
+            document.getElementById('clock').innerHTML = `<div style="text-align:right">${timeString}<br><span style="font-size:10px">${dateString}</span></div>`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // --- WINDOW MANAGEMENT ---
+        let zIndexCounter = 10;
+
+        function openApp(app) {
+            const win = document.getElementById(`win-${app}`);
+            const tbIcon = document.getElementById(`tb-${app}`);
+            
+            win.style.display = 'flex';
+            win.style.zIndex = ++zIndexCounter;
+            
+            if (tbIcon) tbIcon.classList.add('open');
+        }
+
+        function closeWindow(id) {
+            document.getElementById(id).style.display = 'none';
+            const appName = id.replace('win-', '');
+            const tbIcon = document.getElementById(`tb-${appName}`);
+            if (tbIcon) tbIcon.classList.remove('open');
+        }
+
+        function minimizeWindow(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function toggleStart() {
+            const menu = document.getElementById('start-menu');
+            menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+            menu.style.zIndex = ++zIndexCounter;
+        }
+
+        // --- DRAG LOGIC ---
+        let isDragging = false;
+        let currentWindow = null;
+        let offset = { x: 0, y: 0 };
+
+        function startDrag(e, windowId) {
+            isDragging = true;
+            currentWindow = document.getElementById(windowId);
+            currentWindow.style.zIndex = ++zIndexCounter;
+            
+            offset.x = e.clientX - currentWindow.offsetLeft;
+            offset.y = e.clientY - currentWindow.offsetTop;
+        }
+
+        document.addEventListener('mousemove', (e) => {
+            if (isDragging && currentWindow) {
+                currentWindow.style.left = (e.clientX - offset.x) + 'px';
+                currentWindow.style.top = (e.clientY - offset.y) + 'px';
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+            currentWindow = null;
+        });
+
+        // --- SAVE FUNCTIONALITY (APP LOGIC) ---
+
+        // 1. MS Word Save
+        function saveWordFile() {
+            const content = document.getElementById('word-text').value;
+            if (!content) {
+                alert("Type something before saving!");
+                return;
+            }
+            const fileName = prompt("Enter file name:", "New Document");
+            
+            if (fileName) {
+                createDesktopIcon(fileName, 'file', content);
+            }
+        }
+
+        // 2. Chrome Shortcut Save
+        function saveChromeShortcut() {
+            const url = document.getElementById('chrome-url').value;
+            const name = prompt("Name of shortcut:", "Google");
+            
+            if (name) {
+                createDesktopIcon(name, 'link', url);
+            }
+        }
+
+        // Generic Icon Creator
+        function createDesktopIcon(name, type, data) {
+            const desktop = document.getElementById('desktop');
+            const div = document.createElement('div');
+            div.className = 'desktop-icon';
+            
+            // Choose icon based on type
+            let iconSrc = '';
+            if (type === 'file') {
+                iconSrc = 'https://upload.wikimedia.org/wikipedia/commons/8/8d/Icon_doc_file.svg'; // Generic Doc icon
+            } else {
+                iconSrc = 'https://upload.wikimedia.org/wikipedia/commons/6/64/Icon_External_Link.png'; // Generic Link icon
+            }
+
+            div.innerHTML = `
+                <img src="${iconSrc}" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5));">
+                <span>${name}</span>
+            `;
+
+            // Add click behavior to open/alert the saved content
+            div.onclick = () => {
+                if (type === 'file') {
+                    alert(`Opening File: ${name}\n\nContent:\n${data}`);
+                } else {
+                    alert(`Opening Shortcut to: ${data}`);
+                    // Optionally redirect: window.open(data, '_blank');
+                }
+            };
+
+            desktop.appendChild(div);
+        }
+
+        // Click on desktop clears start menu
+        document.getElementById('desktop').addEventListener('click', (e) => {
+            if(e.target.id === 'desktop') {
+                document.getElementById('start-menu').style.display = 'none';
+            }
+        });
+
+    </script>
+</body>
+              </html>
+              
